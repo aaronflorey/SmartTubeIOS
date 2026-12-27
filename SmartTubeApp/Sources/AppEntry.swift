@@ -45,7 +45,7 @@ struct AppEntry: App {
     }
     #endif
 
-    private static let appGroup = "group.com.void.smarttube"
+    private static let appGroup = "group.com.aaronflorey.smarttube"
     private static let pendingKey = "pendingVideoID"
     private static let pendingWatchLaterKey = "pendingWatchLaterVideoID"
     private static let pendingQueueKey = "pendingQueueVideoID"
@@ -357,7 +357,7 @@ struct AppEntry: App {
         // widget and hand-built links (#84); the other routes from App Intents and Spotlight.
         // See SmartTubeRoute for the full list.
         guard let route = SmartTubeRoute(url: url) else { return }
-        os.Logger(subsystem: "com.void.smarttube.app", category: "DeepLink")
+        os.Logger(subsystem: "com.aaronflorey.smarttube.app", category: "DeepLink")
             .notice("handleOpenURL \(url.absoluteString, privacy: .public)")
         switch route {
         case .video(let videoID):
@@ -670,7 +670,7 @@ struct AppEntry: App {
         let videoID = String(arg.dropFirst("--uitesting-botguard-probe=".count))
         guard !videoID.isEmpty else { return }
         // Use fully-qualified os.Logger to avoid type ambiguity with SmartTubeIOS imports.
-        let probeLog = os.Logger(subsystem: "com.void.smarttube.app", category: "BotGuardProbe")
+        let probeLog = os.Logger(subsystem: "com.aaronflorey.smarttube.app", category: "BotGuardProbe")
         probeLog.notice("[BotGuardProbe] 🔵 starting probe for videoId=\(videoID)")
         Task.detached {
             let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first

@@ -25,7 +25,7 @@ struct ShortsEmbedURLTests {
         #expect(dict["rel"] == "0")
         #expect(dict["iv_load_policy"] == "3")
         #expect(dict["start"] == "5")
-        #expect(dict["origin"] == "https://com.void.smarttube.app")
+        #expect(dict["origin"] == "https://com.aaronflorey.smarttube.app")
     }
 
     @Test("embedURL truncates a fractional startTime to whole seconds")
@@ -64,6 +64,6 @@ struct ShortsEmbedURLTests {
 
     @Test("the app identifies itself to YouTube with its own bundle ID, not a placeholder domain")
     func appOriginIsBundleID() {
-        #expect(ShortsEmbedURL.appOrigin.absoluteString == "https://com.void.smarttube.app")
+        #expect(ShortsEmbedURL.appOrigin.absoluteString == "https://com.aaronflorey.smarttube.app")
     }
 }

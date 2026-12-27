@@ -25,7 +25,7 @@ struct ShortsEmbedJSTests {
         #expect(dict["rel"] == "0")
         #expect(dict["iv_load_policy"] == "3")
         #expect(dict["start"] == "5")
-        #expect(dict["origin"] == "https://com.void.smarttube.app")
+        #expect(dict["origin"] == "https://com.aaronflorey.smarttube.app")
     }
 
     @Test("embedURL truncates a fractional startTime to whole seconds")

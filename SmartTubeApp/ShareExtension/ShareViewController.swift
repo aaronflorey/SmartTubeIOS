@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import SmartTubeIOSCore
 import os
 
-private let shareLog = Logger(subsystem: "com.void.smarttube.app.shareextension", category: "Share")
+private let shareLog = Logger(subsystem: "com.aaronflorey.smarttube.app.shareextension", category: "Share")
 
 // MARK: - ShareViewController
 //
@@ -18,7 +18,7 @@ private let shareLog = Logger(subsystem: "com.void.smarttube.app.shareextension"
 
 final class ShareViewController: UIViewController {
 
-    private static let appGroup             = "group.com.void.smarttube"
+    private static let appGroup             = "group.com.aaronflorey.smarttube"
     private static let pendingKey           = "pendingVideoID"
     private static let pendingWatchLaterKey = "pendingWatchLaterVideoID"
     private static let pendingQueueKey      = "pendingQueueVideoID"

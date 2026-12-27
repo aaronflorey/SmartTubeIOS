@@ -5,7 +5,7 @@ import WebKit
 import os
 import SmartTubeIOSCore
 
-private let spikeLog = Logger(subsystem: "com.void.smarttube.app", category: "ShortsSpike")
+private let spikeLog = Logger(subsystem: "com.aaronflorey.smarttube.app", category: "ShortsSpike")
 
 /// Standalone spike (Task 1 of `docs/superpowers/plans/2026-06-12-tos-player-shorts-implementation-plan.md`)
 /// — validates that swapping a cross-origin YouTube embed iframe's `src` via `eval()`

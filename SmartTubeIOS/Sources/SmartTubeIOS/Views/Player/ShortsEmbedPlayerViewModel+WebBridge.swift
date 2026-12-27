@@ -5,7 +5,7 @@ import WebKit
 import os
 import SmartTubeIOSCore
 
-private let shortsLog = Logger(subsystem: "com.void.smarttube.app", category: "ShortsPlayer")
+private let shortsLog = Logger(subsystem: "com.aaronflorey.smarttube.app", category: "ShortsPlayer")
 
 // MARK: - JS Message Handling
 //
