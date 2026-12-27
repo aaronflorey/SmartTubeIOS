@@ -15,6 +15,21 @@
    draft, not a final copy-paste.
 3. `just ci` — must pass before tagging.
 
+## TestFlight signing setup
+
+One-time per Apple account (renew yearly, when the certificate and profile expire). Needs `asc` and
+`infisical`, an App Store Connect Admin API key (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_PATH`)
+and `APPLE_ID` when the app record does not exist yet:
+
+```sh
+scripts/testflight-setup.sh --bundle-id com.aaronflorey.smarttube.app --name "SmartTube AF"   # add --check first
+```
+
+The extensions (`.SafariExtension`, `.shareextension`, `.downloadwidget`) are not created by the script;
+`xcodebuild -allowProvisioningUpdates` with the API key registers them on the first archive.
+Infisical syncs the secrets to GitHub Actions; `.github/workflows/testflight.yml` (manual dispatch) archives and uploads.
+It also reads `GOOGLE_SERVICE_INFO_IOS_B64`, the base64 of the iOS `GoogleService-Info.plist`, which you add to Infisical yourself.
+
 ## Not yet documented
 
 Signing, archiving (`xcodebuild archive`), and TestFlight/App Store Connect upload steps are
