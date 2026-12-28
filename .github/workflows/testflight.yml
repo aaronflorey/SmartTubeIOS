@@ -4,9 +4,10 @@ on:
 concurrency: { group: testflight, cancel-in-progress: false }
 jobs:
   upload:
-    if: github.repository_owner == 'aaronflorey'
-    runs-on: macos-26
-    timeout-minutes: 60
+    # Only this repository, not forks of it, may run on the paid runner.
+    if: github.repository == 'aaronflorey/SmartTubeIOS'
+    runs-on: instabox-macos
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
