@@ -17,18 +17,26 @@
 
 ## TestFlight signing setup
 
-One-time per Apple account (renew yearly, when the certificate and profile expire). Needs `asc` and
-`infisical`, an App Store Connect Admin API key (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_PATH`)
-and `APPLE_ID` when the app record does not exist yet:
+One command creates what is missing at Apple (bundle IDs for the app and its extensions, the App Group,
+the app record, certificate, profiles, TestFlight group), stores the secrets in the repository's
+Infisical project under `/testflight`, and creates the Infisical sync to GitHub Actions secrets.
+Needs `asc` and `infisical` installed, `infisical login`, the repository linked with `infisical init`,
+a GitHub connection in Infisical, and the team's App Store Connect API key (see the header of
+`scripts/testflight-setup.sh`). Renew yearly, when the certificate and profiles expire; add `--check`
+first to see what a run would create.
 
 ```sh
-scripts/testflight-setup.sh --bundle-id com.aaronflorey.smarttube.app --name "SmartTube AF"   # add --check first
+APPLE_ID=<apple account email> scripts/testflight-setup.sh \
+  --bundle-id com.aaronflorey.smarttube.app --name "SmartTube AF" \
+  --extension com.aaronflorey.smarttube.app.SafariExtension \
+  --extension com.aaronflorey.smarttube.app.shareextension \
+  --extension com.aaronflorey.smarttube.app.downloadwidget \
+  --app-group group.com.aaronflorey.smarttube
 ```
 
-The extensions (`.SafariExtension`, `.shareextension`, `.downloadwidget`) are not created by the script;
-`xcodebuild -allowProvisioningUpdates` with the API key registers them on the first archive.
-Infisical syncs the secrets to GitHub Actions; `.github/workflows/testflight.yml` (manual dispatch) archives and uploads.
-It also reads `GOOGLE_SERVICE_INFO_IOS_B64`, the base64 of the iOS `GoogleService-Info.plist`, which you add to Infisical yourself.
+`.github/workflows/testflight.yml` (manual dispatch) archives and uploads. It also reads
+`GOOGLE_SERVICE_INFO_IOS_B64`, the base64 of the iOS `GoogleService-Info.plist`; add it to the same
+Infisical folder so the sync carries it.
 
 ## Not yet documented
 

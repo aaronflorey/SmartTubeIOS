@@ -4,6 +4,7 @@ on:
 concurrency: { group: testflight, cancel-in-progress: false }
 jobs:
   upload:
+    if: github.repository_owner == 'aaronflorey'
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -18,10 +19,14 @@ jobs:
           printf 'SMARTTUBE_TEAM_ID = %s\nSMARTTUBE_TV_TEAM_ID = %s\n' "$APPLE_TEAM_ID" "$APPLE_TEAM_ID" \
             > SmartTubeApp/Config/Secrets.xcconfig
           base64 --decode <<<"$GOOGLE_SERVICE_INFO_IOS_B64" > SmartTubeApp/SmartTubeApp/GoogleService-Info.plist
-      - name: Import distribution certificate
+      - name: Import signing certificate and profiles
         env:
           IOS_DISTRIBUTION_P12_B64: ${{ secrets.IOS_DISTRIBUTION_P12_B64 }}
           IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_PROVISIONING_PROFILE_B64 }}
+          IOS_SAFARIEXTENSION_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_SAFARIEXTENSION_PROVISIONING_PROFILE_B64 }}
+          IOS_SHAREEXTENSION_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_SHAREEXTENSION_PROVISIONING_PROFILE_B64 }}
+          IOS_DOWNLOADWIDGET_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_DOWNLOADWIDGET_PROVISIONING_PROFILE_B64 }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password=$(openssl rand -hex 16)
@@ -32,16 +37,20 @@ jobs:
           security import "$RUNNER_TEMP/distribution.p12" -P "$IOS_DISTRIBUTION_P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
           security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain"
           security list-keychains -d user -s "$keychain"
-      - name: Write App Store Connect API key
-        env:
-          ASC_PRIVATE_KEY_B64: ${{ secrets.ASC_PRIVATE_KEY_B64 }}
-        run: base64 --decode <<<"$ASC_PRIVATE_KEY_B64" > "$RUNNER_TEMP/asc.p8"
+          profiles="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$profiles"
+          base64 --decode <<<"$IOS_PROVISIONING_PROFILE_B64" >"$profiles/app.mobileprovision"
+          base64 --decode <<<"$IOS_SAFARIEXTENSION_PROVISIONING_PROFILE_B64" >"$profiles/safariextension.mobileprovision"
+          base64 --decode <<<"$IOS_SHAREEXTENSION_PROVISIONING_PROFILE_B64" >"$profiles/shareextension.mobileprovision"
+          base64 --decode <<<"$IOS_DOWNLOADWIDGET_PROVISIONING_PROFILE_B64" >"$profiles/downloadwidget.mobileprovision"
       - name: Archive and upload
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_B64: ${{ secrets.ASC_PRIVATE_KEY_B64 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          base64 --decode <<<"$ASC_PRIVATE_KEY_B64" > "$RUNNER_TEMP/asc.p8"
           # App Store Connect only accepts a build number it has not seen for this version.
           build=$(( $(date +%s) / 60 ))
           auth=(-allowProvisioningUpdates
