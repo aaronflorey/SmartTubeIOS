@@ -561,11 +561,11 @@ final class TOSPlayerIOSUITests: XCTestCase {
         let spuriousPause = XCTDarwinNotificationExpectation(
             notificationName: "com.void.smarttube.tosplayer.state.2")
         spuriousPause.isInverted = true
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.4)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         let revealed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hittable == true"), object: backButton)
         XCTAssertEqual(XCTWaiter().wait(for: [revealed], timeout: 3), .completed)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
         let dismissed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hittable == false"), object: backButton)
         XCTAssertEqual(XCTWaiter().wait(for: [dismissed], timeout: 2), .completed)

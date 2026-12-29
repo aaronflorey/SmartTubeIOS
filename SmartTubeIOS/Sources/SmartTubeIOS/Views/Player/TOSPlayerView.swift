@@ -111,6 +111,11 @@ public struct TOSPlayerView: View {
         }
     }
 
+    private func hideControls() {
+        controlsHideTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = false }
+    }
+
     // MARK: - Brightness/volume gesture (#19)
     //
     // Left half of the screen adjusts brightness (UIScreen.main.brightness — a
@@ -169,18 +174,6 @@ public struct TOSPlayerView: View {
         // before presenting this view. Nothing to do here.
     }
 
-    #if os(iOS)
-    /// WKWebView insets its page by the safe area by default, so the video is centred in
-    /// the safe rectangle. On a normal iPhone that rectangle is symmetric left/right. On
-    /// iPhone Duo (#145) the system keeps an 84 pt strip on one side, which pushed the
-    /// video off-centre and shrank it. When the side insets differ, let the page fill the
-    /// whole window instead; symmetric devices keep the default behaviour.
-    private func applyWebViewInsetBehavior(_ webView: WKWebView, insets: EdgeInsets) {
-        let asymmetric = abs(insets.leading - insets.trailing) > 20
-        webView.scrollView.contentInsetAdjustmentBehavior = asymmetric ? .never : .automatic
-    }
-    #endif
-
     public var body: some View {
         // IMPORTANT: `.ignoresSafeArea()` must NOT be applied to this GeometryReader
         // (or anywhere in its modifier chain) — doing so makes `geo.safeAreaInsets`
@@ -227,19 +220,33 @@ public struct TOSPlayerView: View {
         #endif
         return AnyView(
             GeometryReader { geo in
+                #if os(iOS)
+                let layout = TOSPlayerLayout(safeAreaSize: geo.size, insets: geo.safeAreaInsets)
+                let toastBottomPadding = layout.toastBottomPadding
+                #else
+                let toastBottomPadding: CGFloat = 60
+                #endif
                 ZStack(alignment: .topLeading) {
                     // Full-bleed black background. `.ignoresSafeArea()` is applied to
-                    // this layer (and to the WKWebView layer below) individually —
+                    // this layer (and, on macOS, to the WKWebView layer below) —
                     // NOT to the GeometryReader itself — so `geo.safeAreaInsets`
                     // continues to report the real device insets (status bar /
                     // Dynamic Island / home indicator), and non-ignoring children
-                    // below (topRightControls, backButton, sponsorToast) are laid
+                    // below (topRightControls, playerControls, sponsorToast) are laid
                     // out with their origin already past that inset. topRightControls
                     // additionally adds `geo.safeAreaInsets.top` to clear macOS's
-                    // titlebar chrome (see backButton's doc comment for why iOS must
+                    // titlebar chrome (see playerControls' doc comment for why iOS must
                     // NOT do the same). (Mirrors the working pattern in
                     // PlayerView+Lifecycle.swift's playerContentView.)
-                    Color.black.ignoresSafeArea()
+                    Color.black
+                        .ignoresSafeArea()
+                        #if os(iOS)
+                    // Taps outside the video never reach the embed's tap script.
+                    .onTapGesture {
+                        if controlsVisible { hideControls() } else { showControls() }
+                    }
+                    .accessibilityHidden(true)
+                        #endif
 
                     // MARK: WKWebView layer
                     YouTubeWebPlayerView(
@@ -258,12 +265,13 @@ public struct TOSPlayerView: View {
                             vm?.startIfNeededWhenWindowReady()
                         }
                     )
-                    .ignoresSafeArea()
                     #if os(iOS)
-                    .onAppear { applyWebViewInsetBehavior(vm.webView, insets: geo.safeAreaInsets) }
-                    .onChange(of: geo.safeAreaInsets) { _, insets in
-                        applyWebViewInsetBehavior(vm.webView, insets: insets)
-                    }
+                    .frame(width: layout.embedFrame.width, height: layout.embedFrame.height)
+                    .offset(x: layout.embedFrame.minX, y: layout.embedFrame.minY)
+                    // Keeps a wider-than-safe-area embed from widening the ZStack.
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    #else
+                    .ignoresSafeArea()
                     #endif
 
                     #if os(iOS)
@@ -282,7 +290,7 @@ public struct TOSPlayerView: View {
                     // timer, share) + playback speed picker. See topRightControls for why
                     // these are native Menus rather than ports of the standard player's
                     // custom overlay views. On iOS both live in the back-button row
-                    // instead (see backButton()) — there's no on-screen back button here
+                    // instead (see playerControls()) — there's no on-screen back button here
                     // to anchor them to on macOS.
                     topRightControls(topInset: geo.safeAreaInsets.top, vm: vm)
                     #endif
@@ -307,7 +315,8 @@ public struct TOSPlayerView: View {
                             // matches the mini-player's ✕ (tosState.stop()), fully
                             // ending playback rather than continuing it in the background.
                             tosState.stop()
-                        }
+                        },
+                        verticalActivationFraction: layout.swipeActivationFraction
                     )
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
@@ -328,22 +337,20 @@ public struct TOSPlayerView: View {
                     // MARK: Back button (iOS only)
                     // Safe here — full-screen modal has no OS chrome above it. Tapping
                     // minimizes to the mini-player so audio continues (unlike macOS where
-                    // Esc fully dismisses). A small fixed padding is enough to clear the
-                    // status bar — see backButton's doc comment for why `topInset` must
-                    // NOT be added here too.
-                    backButton(vm: vm)
+                    // Esc fully dismisses).
+                    playerControls(vm: vm, layout: layout)
                         .opacity(controlsVisible ? 1 : 0)
                         .allowsHitTesting(controlsVisible)
                     #endif
 
                     // MARK: SponsorBlock skip toast (bottom-centre)
                     if let seg = vm.currentToastSegment {
-                        sponsorToast(for: seg, vm: vm)
+                        sponsorToast(for: seg, vm: vm, bottomPadding: toastBottomPadding)
                     }
 
                     // MARK: SponsorBlock undo-auto-skip toast (#20)
                     if let seg = vm.recentAutoSkip {
-                        undoAutoSkipToast(for: seg, vm: vm)
+                        undoAutoSkipToast(for: seg, vm: vm, bottomPadding: toastBottomPadding)
                     }
 
                     // MARK: Comments overlay (triggered from moreButton)
@@ -503,8 +510,7 @@ public struct TOSPlayerView: View {
                 if vm.surfaceTapControlsVisible {
                     showControls()
                 } else {
-                    controlsHideTask?.cancel()
-                    withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = false }
+                    hideControls()
                 }
             }
             // Show controls briefly whenever a new video loads via swipe navigation
@@ -538,31 +544,15 @@ public struct TOSPlayerView: View {
     }
 
     #if os(iOS)
-    // MARK: - Back button (iOS only)
+    // MARK: - Player controls (iOS only)
     //
-    // Calls tosState.minimize() so audio continues in TOSMiniPlayerView —
+    // Back calls tosState.minimize() so audio continues in TOSMiniPlayerView —
     // unlike macOS's Esc which fully stops.
     //
-    // Positioning: this view is placed inside the GeometryReader/ZStack in
-    // `body`, which does NOT call `.ignoresSafeArea()` on itself — only the
-    // full-bleed background and WKWebView layers opt out individually. That
-    // means SwiftUI already constrains this view's layout to the safe area:
-    // its origin (0,0) starts AT the safe-area boundary (i.e. just below the
-    // status bar / Dynamic Island), with the inset amount reported separately
-    // via `geo.safeAreaInsets`. A plain `.padding(.top, 8)` therefore lands
-    // 8pt below the status bar — adding `geo.safeAreaInsets.top` on top of
-    // that (as a previous version of this code did) double-counts the inset
-    // and pushes the button ~60pt further down than intended, into the row
-    // where the IFrame player's own channel-info overlay sits — which is the
-    // "back button is too low and doesn't work" regression reported on-device.
-    private func backButton(vm: TOSPlayerViewModel) -> some View {
-        VStack {
-            // Tighter spacing/padding than usual (4pt gaps, 9pt circle padding) —
-            // with 4 items in this row (back, speed, more, lock) the wider defaults
-            // pushed far enough right to crowd into the IFrame's own native
-            // top-right icons (volume/CC/settings gear), especially on narrower
-            // screens. This keeps the whole cluster more compact so there's a
-            // visible gap before YouTube's own controls start.
+    // The enclosing ZStack is laid out inside the safe area, so TOSPlayerLayout's row
+    // offsets must not have `geo.safeAreaInsets.top` added to them.
+    private func playerControls(vm: TOSPlayerViewModel, layout: TOSPlayerLayout) -> some View {
+        ZStack(alignment: .topLeading) {
             HStack(spacing: 4) {
                 Button {
                     tosState.minimize()
@@ -576,9 +566,6 @@ public struct TOSPlayerView: View {
                 }
                 .accessibilityIdentifier("tosPlayer.backButton")
 
-                // Playback speed pill + more menu — placed here (rather than top-right)
-                // so they don't overlap the IFrame's own video-title/channel row, which
-                // sits just below the top-right corner.
                 speedButton(vm: vm)
                 moreButton(vm: vm)
 
@@ -601,16 +588,10 @@ public struct TOSPlayerView: View {
 
                 Spacer()
             }
-            .padding(.top, 8)
+            .padding(.top, layout.primaryRowTop)
             .padding(.leading, 16)
 
-            // Skip ±seconds + prev/next — a second row rather than crowding them into
-            // the row above (already at 4 items, see its own comment), and kept in the
-            // upper portion of the screen so it can never overlap YouTube's own bottom
-            // scrubber/controls (#140, #141). The underlying seek/navigation logic
-            // already existed (double-tap-seek via the standard player's seekRelative
-            // pattern, and playNext()/playPrevious() already backing the swipe gesture
-            // below) — these are just a discoverable, tappable equivalent.
+            // Skip ±seconds + prev/next (#140, #141).
             HStack(spacing: 24) {
                 secondaryControlButton(symbol: "gobackward.\(store.settings.seekBackSeconds)") {
                     vm.seekRelative(-Double(store.settings.seekBackSeconds))
@@ -634,10 +615,8 @@ public struct TOSPlayerView: View {
 
                 Spacer()
             }
-            .padding(.top, 12)
+            .padding(.top, layout.secondaryRowTop)
             .padding(.leading, 16)
-
-            Spacer()
         }
     }
 
@@ -867,7 +846,9 @@ public struct TOSPlayerView: View {
 
     // MARK: - SponsorBlock toast
 
-    private func sponsorToast(for segment: SponsorSegment, vm: TOSPlayerViewModel) -> some View {
+    private func sponsorToast(
+        for segment: SponsorSegment, vm: TOSPlayerViewModel, bottomPadding: CGFloat
+    ) -> some View {
         VStack {
             Spacer()
             HStack(spacing: 8) {
@@ -887,7 +868,7 @@ public struct TOSPlayerView: View {
                 .buttonStyle(.plain)
             }
             .padding(.trailing, 20)
-            .padding(.bottom, 60)
+            .padding(.bottom, bottomPadding)
         }
         .accessibilityIdentifier("tosPlayer.skipToast")
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -897,7 +878,9 @@ public struct TOSPlayerView: View {
     /// #20: shown briefly after an auto-skip (as opposed to `sponsorToast`, which is
     /// the manual tap-to-skip prompt for showToast-configured categories). Tapping
     /// seeks back into the segment via `vm.undoAutoSkip()`.
-    private func undoAutoSkipToast(for segment: SponsorSegment, vm: TOSPlayerViewModel) -> some View {
+    private func undoAutoSkipToast(
+        for segment: SponsorSegment, vm: TOSPlayerViewModel, bottomPadding: CGFloat
+    ) -> some View {
         VStack {
             Spacer()
             HStack(spacing: 8) {
@@ -916,7 +899,7 @@ public struct TOSPlayerView: View {
                 .buttonStyle(.plain)
             }
             .padding(.trailing, 20)
-            .padding(.bottom, 60)
+            .padding(.bottom, bottomPadding)
         }
         .accessibilityIdentifier("tosPlayer.undoAutoSkipToast")
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -1104,6 +1087,8 @@ private struct YouTubeWebPlayerView: UIViewRepresentable {
 
     private func attach(to container: UIView) {
         webView.scrollView.isScrollEnabled = false
+        // TOSPlayerLayout already places the embed inside the safe area.
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.isUserInteractionEnabled = true
         webView.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(webView)
