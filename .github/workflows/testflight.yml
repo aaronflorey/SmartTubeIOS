@@ -20,6 +20,8 @@ jobs:
           printf 'SMARTTUBE_TEAM_ID = %s\nSMARTTUBE_TV_TEAM_ID = %s\n' "$APPLE_TEAM_ID" "$APPLE_TEAM_ID" \
             > SmartTubeApp/Config/Secrets.xcconfig
           base64 --decode <<<"$GOOGLE_SERVICE_INFO_IOS_B64" > SmartTubeApp/SmartTubeApp/GoogleService-Info.plist
+          # The tvOS app shares the bundle ID, so it takes the same Firebase config.
+          cp SmartTubeApp/SmartTubeApp/GoogleService-Info.plist "SmartTubeApp/Smart Tube/"
       - name: Import signing certificate and profiles
         env:
           IOS_DISTRIBUTION_P12_B64: ${{ secrets.IOS_DISTRIBUTION_P12_B64 }}
@@ -28,6 +30,7 @@ jobs:
           IOS_SAFARIEXTENSION_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_SAFARIEXTENSION_PROVISIONING_PROFILE_B64 }}
           IOS_SHAREEXTENSION_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_SHAREEXTENSION_PROVISIONING_PROFILE_B64 }}
           IOS_DOWNLOADWIDGET_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_DOWNLOADWIDGET_PROVISIONING_PROFILE_B64 }}
+          TVOS_PROVISIONING_PROFILE_B64: ${{ secrets.TVOS_PROVISIONING_PROFILE_B64 }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password=$(openssl rand -hex 16)
@@ -44,7 +47,8 @@ jobs:
           base64 --decode <<<"$IOS_SAFARIEXTENSION_PROVISIONING_PROFILE_B64" >"$profiles/safariextension.mobileprovision"
           base64 --decode <<<"$IOS_SHAREEXTENSION_PROVISIONING_PROFILE_B64" >"$profiles/shareextension.mobileprovision"
           base64 --decode <<<"$IOS_DOWNLOADWIDGET_PROVISIONING_PROFILE_B64" >"$profiles/downloadwidget.mobileprovision"
-      - name: Archive and upload
+          base64 --decode <<<"$TVOS_PROVISIONING_PROFILE_B64" >"$profiles/tvos.mobileprovision"
+      - name: Archive and upload iOS
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -95,5 +99,47 @@ jobs:
           PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SmartTube.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Archive and upload tvOS
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          build=$(( $(date +%s) / 60 ))
+          tv=$(security cms -D -i "$HOME/Library/MobileDevice/Provisioning Profiles/tvos.mobileprovision" |
+            plutil -extract Name raw -o - -)
+          # The tvOS target has SDK-conditional signing settings, so each is overridden in both forms.
+          cat > "$RUNNER_TEMP/signing-tvos.xcconfig" <<XCCONFIG
+          CODE_SIGN_STYLE = Manual
+          CODE_SIGN_IDENTITY = Apple Distribution
+          CODE_SIGN_IDENTITY[sdk=appletvos*] = Apple Distribution
+          DEVELOPMENT_TEAM = $APPLE_TEAM_ID
+          DEVELOPMENT_TEAM[sdk=appletvos*] = $APPLE_TEAM_ID
+          PROVISIONING_PROFILE_SPECIFIER = \$(PROFILE_\$(TARGET_NAME:c99extidentifier))
+          PROVISIONING_PROFILE_SPECIFIER[sdk=appletvos*] = \$(PROFILE_\$(TARGET_NAME:c99extidentifier))
+          PROFILE_Smart_Tube = $tv
+          XCCONFIG
+          xcodebuild archive -workspace SmartTube.xcworkspace -scheme "Smart Tube" -configuration Release \
+            -destination 'generic/platform=tvOS' -archivePath "$RUNNER_TEMP/SmartTubeTV.xcarchive" \
+            -xcconfig "$RUNNER_TEMP/signing-tvos.xcconfig" CURRENT_PROJECT_VERSION="$build"
+          cat > "$RUNNER_TEMP/export-tvos.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>com.aaronflorey.smarttube.app</key><string>$tv</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SmartTubeTV.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export-tvos.plist" -exportPath "$RUNNER_TEMP/export-tvos" \
             -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"

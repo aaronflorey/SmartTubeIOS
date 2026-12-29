@@ -31,7 +31,7 @@ private let tosViewLog = Logger(subsystem: "com.aaronflorey.smarttube.app", cate
 //
 // Entry path (iOS):
 //   PlayerRouter.open(video:api:)
-//     └─ store.useTOSPlayerOnIOS == true (always, by default — no user setting)
+//     └─ store.settings.useNativePlayerOnIOS == false (the default)
 //          └─ TOSPlayerStateStore.play(video:api:) → .landscapePlayerCover
 //               └─ TOSPlayerView(video:api:)
 //

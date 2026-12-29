@@ -14,10 +14,10 @@ import SmartTubeIOSCore
 // place instead of duplicated across every view.
 //
 // Routing rules:
-//   - If `settingsStore.useTOSPlayerOnIOS` is true (the default — always on except
-//     for UI tests that opt out) and this video hasn't previously hit a fatal embed
-//     error (TOSPlayerStateStore.fallbackVideoId), present the WKWebView-based
-//     TOS-compliant player.
+//   - Present the WKWebView-based TOS-compliant player, the default, unless the
+//     user chose the native player (incognito playback ignores that choice), this
+//     video fell back after an embed error (TOSPlayerStateStore.fallbackVideoId),
+//     or a UI test turned `settingsStore.useTOSPlayerOnIOS` off.
 //   - Otherwise present the AVPlayer-based pipeline.
 // In both cases, any active mini-player for the *other* pipeline is stopped
 // first — AVPlayer and TOS playback are mutually exclusive.
@@ -39,7 +39,8 @@ public final class PlayerRouter {
     /// position — currently only honored by the TOS pipeline (the iOS default);
     /// the legacy AVPlayer pipeline's history recording isn't wired to it yet.
     public func open(video: Video, api: InnerTubeAPI, incognito: Bool = false) {
-        if settingsStore.useTOSPlayerOnIOS && tosState.fallbackVideoId != video.id {
+        let wantsNative = settingsStore.settings.useNativePlayerOnIOS && !incognito
+        if settingsStore.useTOSPlayerOnIOS && !wantsNative && tosState.fallbackVideoId != video.id {
             if playerState.presentation != .hidden { playerState.stop() }
             tosState.play(video: video, api: api, incognito: incognito)
             return

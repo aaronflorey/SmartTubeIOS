@@ -17,24 +17,19 @@
 
 ## TestFlight signing setup
 
-One command creates what is missing at Apple (bundle IDs for the app and its extensions, the App Group,
-the app record, certificate, profiles, TestFlight group), stores the secrets in the repository's
-Infisical project under `/testflight`, and creates the Infisical sync to GitHub Actions secrets.
-Needs `asc` and `infisical` installed, `infisical login`, the repository linked with `infisical init`,
-a GitHub connection in Infisical, and the team's App Store Connect API key (see the header of
-`scripts/testflight-setup.sh`). Renew yearly, when the certificate and profiles expire; add `--check`
-first to see what a run would create.
+[appops](https://github.com/auron-labs/appops) creates what is missing at Apple (bundle IDs, the App
+Group, the app record and its tvOS platform, certificate, profiles, TestFlight group), stores the
+secrets in the repository's Infisical project under `/testflight`, and has Infisical sync them to
+GitHub Actions secrets. [`appops.toml`](../../appops.toml) describes this app; appops's README covers
+the per-machine setup.
 
 ```sh
-APPLE_ID=<apple account email> scripts/testflight-setup.sh \
-  --bundle-id com.aaronflorey.smarttube.app --name "SmartTube AF" \
-  --extension com.aaronflorey.smarttube.app.SafariExtension \
-  --extension com.aaronflorey.smarttube.app.shareextension \
-  --extension com.aaronflorey.smarttube.app.downloadwidget \
-  --app-group group.com.aaronflorey.smarttube
+appops doctor
+appops check      # changes nothing
+appops ios setup  # also renews an expired certificate or profile
 ```
 
-`.github/workflows/testflight.yml` (manual dispatch) archives and uploads. It also reads
+`.github/workflows/testflight.yml` (manual dispatch) archives and uploads iOS, then tvOS. It also reads
 `GOOGLE_SERVICE_INFO_IOS_B64`, the base64 of the iOS `GoogleService-Info.plist`; add it to the same
 Infisical folder so the sync carries it.
 

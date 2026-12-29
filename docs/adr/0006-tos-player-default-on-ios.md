@@ -15,11 +15,10 @@ own player handles stream resolution and ABR.
 
 ## Decision
 
-`TOSPlayerViewModel` (WKWebView-hosted YouTube IFrame player) is the default and only player on
-iOS; `useTOSPlayerOnIOS` is hardcoded `true` in `SettingsStore` with no user-facing toggle
-(verified current: `SettingsStore.swift:35`, `PlayerRouter.swift:39`). Existing installs were
-migrated automatically; the old AVPlayer/HLS-extraction pipeline was removed from the iOS path
-(it's still used on tvOS and for iOS Shorts' non-embed cases). `docs/modernization/PLAN.md`
+`TOSPlayerViewModel` (WKWebView-hosted YouTube IFrame player) is the default player on iOS.
+Settings > Player > Native Player (`AppSettings.useNativePlayerOnIOS`, off by default) opts in to
+the AVPlayer/HLS-extraction pipeline, which tvOS also uses, for AirPlay and quality selection.
+Incognito playback always uses the IFrame player. `docs/modernization/PLAN.md`
 DEC-3 keeps this unchanged and out of scope for the modernization program.
 
 ## Consequences

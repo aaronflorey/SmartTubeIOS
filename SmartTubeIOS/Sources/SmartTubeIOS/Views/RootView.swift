@@ -278,12 +278,9 @@ struct MainTabView: View {
         // TOSPlayerView reads tosState from the environment (injected via AppEntry) so the
         // WKWebView that was created by TOSPlayerStateStore.play(video:api:) is reused here.
         //
-        // onFallback (2026-07-12): AVPlayer is disabled on iOS — the AVPlayer branch in
-        // PlayerRouter is gone, so calling playerRouter.open() from here would either
-        // re-enter TOS (the same embed that just failed) or be a no-op. Either way it
-        // hides the error from the user. Just log; the YouTube IFrame renders its own
-        // error UI inside the WKWebView. The user closes the player manually (back button
-        // → tosState.minimize) and re-taps the video to retry the embed.
+        // onFallback: only a sign-in requirement routes to the native player. For other
+        // embed errors the YouTube IFrame shows its own error UI inside the WKWebView,
+        // and the user closes the player and re-taps the video to retry.
         //
         // TEST-ONLY: when `--uitesting-inline-tos` is in launch args, the helper
         // uses a direct SwiftUI `.overlay` instead of `landscapePlayerCover`'s UIKit

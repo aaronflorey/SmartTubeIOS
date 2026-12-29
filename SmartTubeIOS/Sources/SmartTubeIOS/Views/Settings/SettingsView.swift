@@ -134,39 +134,56 @@ public struct SettingsView: View {
 
     // MARK: - Player
 
+    /// Settings that only the native player reads.
+    private var showsNativePlayerSettings: Bool {
+        #if os(iOS)
+        store.settings.useNativePlayerOnIOS
+        #else
+        true
+        #endif
+    }
+
     private var playerSection: some View {
         @Bindable var store = store
         return Section("Player") {
+            #if os(iOS)
+            Toggle("Native Player", isOn: $store.settings.useNativePlayerOnIOS)
+                .accessibilityIdentifier("settings.useNativePlayerToggle")
+            Text("Adds AirPlay and quality selection. Some videos may not play.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            #endif
+
             Picker("Playback Speed", selection: $store.settings.playbackSpeed) {
                 ForEach(AppSettings.availableSpeeds, id: \.self) { s in
                     Text(s == 1.0 ? "Normal" : "\(s, specifier: "%.2g")×").tag(s)
                 }
             }
 
-            #if !os(iOS)
-            Picker("Default Quality", selection: $store.settings.preferredQuality) {
-                ForEach(AppSettings.VideoQuality.allCases, id: \.self) { q in
-                    Text(q.rawValue.capitalized).tag(q)
+            if showsNativePlayerSettings {
+                Picker("Default Quality", selection: $store.settings.preferredQuality) {
+                    ForEach(AppSettings.VideoQuality.allCases, id: \.self) { q in
+                        Text(q.rawValue.capitalized).tag(q)
+                    }
                 }
-            }
-            .accessibilityIdentifier("settings.preferredQualityPicker")
+                .accessibilityIdentifier("settings.preferredQualityPicker")
 
-            Picker("Preferred Audio Language", selection: $store.settings.preferredAudioLanguage) {
-                Text("System Default").tag(nil as String?)
-                Divider()
-                Text("English").tag("en" as String?)
-                Text("Spanish").tag("es" as String?)
-                Text("French").tag("fr" as String?)
-                Text("German").tag("de" as String?)
-                Text("Japanese").tag("ja" as String?)
-                Text("Korean").tag("ko" as String?)
-                Text("Portuguese (Brazil)").tag("pt-BR" as String?)
-                Text("Chinese (Simplified)").tag("zh-Hans" as String?)
-                Divider()
-                Text("Original Track Only").tag("original" as String?)
+                Picker("Preferred Audio Language", selection: $store.settings.preferredAudioLanguage) {
+                    Text("System Default").tag(nil as String?)
+                    Divider()
+                    Text("English").tag("en" as String?)
+                    Text("Spanish").tag("es" as String?)
+                    Text("French").tag("fr" as String?)
+                    Text("German").tag("de" as String?)
+                    Text("Japanese").tag("ja" as String?)
+                    Text("Korean").tag("ko" as String?)
+                    Text("Portuguese (Brazil)").tag("pt-BR" as String?)
+                    Text("Chinese (Simplified)").tag("zh-Hans" as String?)
+                    Divider()
+                    Text("Original Track Only").tag("original" as String?)
+                }
+                .accessibilityIdentifier("settings.preferredAudioLanguageRow")
             }
-            .accessibilityIdentifier("settings.preferredAudioLanguageRow")
-            #endif
 
             #if os(tvOS)
             Picker("Seek Back", selection: $store.settings.seekBackSeconds) {
@@ -198,31 +215,31 @@ public struct SettingsView: View {
             .accessibilityIdentifier("settings.seekForwardRow")
             #endif
 
-            #if !os(iOS)
-            Picker("Hide Controls After", selection: $store.settings.controlsHideTimeout) {
-                Text("2s").tag(2)
-                Text("3s").tag(3)
-                Text("4s").tag(4)
-                Text("5s").tag(5)
-                Text("8s").tag(8)
-                Text("10s").tag(10)
-            }
+            if showsNativePlayerSettings {
+                Picker("Hide Controls After", selection: $store.settings.controlsHideTimeout) {
+                    Text("2s").tag(2)
+                    Text("3s").tag(3)
+                    Text("4s").tag(4)
+                    Text("5s").tag(5)
+                    Text("8s").tag(8)
+                    Text("10s").tag(10)
+                }
 
-            Picker("Video Fit", selection: $store.settings.videoGravityMode) {
-                Text("Fit (letterbox)").tag(AppSettings.VideoGravityMode.fit)
-                Text("Fill (crop)").tag(AppSettings.VideoGravityMode.fill)
+                Picker("Video Fit", selection: $store.settings.videoGravityMode) {
+                    Text("Fit (letterbox)").tag(AppSettings.VideoGravityMode.fit)
+                    Text("Fill (crop)").tag(AppSettings.VideoGravityMode.fill)
+                }
             }
-            #endif
 
             Toggle("Loop Video", isOn: $store.settings.loopEnabled)
             Toggle("Shuffle", isOn: $store.settings.shuffleEnabled)
 
             Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)
             Toggle("Background Playback", isOn: $store.settings.backgroundPlaybackEnabled)
-            #if !os(iOS)
-            Toggle("Prefer H.264 Codec", isOn: $store.settings.preferH264)
-                .accessibilityIdentifier("settings.preferH264Toggle")
-            #endif
+            if showsNativePlayerSettings {
+                Toggle("Prefer H.264 Codec", isOn: $store.settings.preferH264)
+                    .accessibilityIdentifier("settings.preferH264Toggle")
+            }
         }
     }
 

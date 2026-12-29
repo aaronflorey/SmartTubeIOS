@@ -179,13 +179,10 @@ public struct AppSettings: Codable {
     /// Opt-in experiment — has no effect on tvOS.
     public var useTOSPlayerOnMac: Bool
 
-    // Note: there is no `useTOSPlayerOnIOS` setting. The TOS-compliant player is
-    // always used on iOS (PlayerRouter.open(), gated #if os(iOS)) — see
-    // SettingsStore.useTOSPlayerOnIOS, which is a non-persisted, hardcoded-true
-    // property (overridable only by UI test launch arguments). It has no effect
-    // on macOS or tvOS. Automatically falls back to the AVPlayer pipeline for a
-    // given video if the embed reports a fatal error (TOSPlayerStateStore.markFallback
-    // — see TOSPlayerView.onFallback).
+    /// When `true`, iOS plays videos in the AVPlayer-based pipeline instead of the
+    /// YouTube IFrame player, which is the default. Incognito playback stays in the
+    /// IFrame player, the only one that honours it. No effect on macOS or tvOS.
+    public var useNativePlayerOnIOS: Bool
 
     // MARK: Schema version
     /// Persisted schema version. Starts at 1 for newly stored settings.
@@ -321,6 +318,7 @@ public struct AppSettings: Codable {
         #else
         useTOSPlayerOnMac = false
         #endif
+        useNativePlayerOnIOS = false
         settingsVersion = 1
     }
 }
@@ -395,6 +393,7 @@ extension AppSettings {
         case preferH264
         case iCloudSyncEnabled
         case useTOSPlayerOnMac
+        case useNativePlayerOnIOS
     }
 
     public init(from decoder: Decoder) throws {
@@ -464,5 +463,6 @@ extension AppSettings {
         preferH264 = c.safeDecode(Bool.self, forKey: .preferH264, default: d.preferH264)
         iCloudSyncEnabled = c.safeDecode(Bool.self, forKey: .iCloudSyncEnabled, default: d.iCloudSyncEnabled)
         useTOSPlayerOnMac = c.safeDecode(Bool.self, forKey: .useTOSPlayerOnMac, default: d.useTOSPlayerOnMac)
+        useNativePlayerOnIOS = c.safeDecode(Bool.self, forKey: .useNativePlayerOnIOS, default: d.useNativePlayerOnIOS)
     }
 }

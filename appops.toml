@@ -1,0 +1,25 @@
+# What TestFlight needs before CI can release: `appops check`, then `appops ios setup`.
+# https://github.com/auron-labs/appops/blob/main/docs/config.md
+
+[infisical]
+path = "/testflight"
+required = ["GOOGLE_SERVICE_INFO_IOS_B64"]
+
+[ios]
+bundle_id = "com.aaronflorey.smarttube.app"
+name = "SmartTube AF"
+entitlements = "SmartTubeApp/SmartTubeApp/SmartTubeApp.entitlements"
+app_groups = ["group.com.aaronflorey.smarttube"]
+
+[[ios.extension]]
+bundle_id = "com.aaronflorey.smarttube.app.SafariExtension"
+
+[[ios.extension]]
+bundle_id = "com.aaronflorey.smarttube.app.shareextension"
+entitlements = "SmartTubeApp/ShareExtension/SmartTubeShareExtension.entitlements"
+
+[[ios.extension]]
+bundle_id = "com.aaronflorey.smarttube.app.downloadwidget"
+entitlements = "SmartTubeApp/DownloadWidget/SmartTubeDownloadWidget.entitlements"
+
+[tvos]

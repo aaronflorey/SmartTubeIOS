@@ -25,9 +25,8 @@ public final class SettingsStore {
         }
     }
 
-    /// Whether the YouTube IFrame-based TOS-compliant player is used instead of the
-    /// AVPlayer-based pipeline on iOS. Always `true` — there is no user-facing
-    /// setting for this and it is never persisted. Existing iOS UI tests that
+    /// Test override for the player choice on iOS, never persisted: the user's choice
+    /// is `AppSettings.useNativePlayerOnIOS`. iOS UI tests that
     /// exercise the AVPlayer-based pipeline (quality picker, captions, SponsorBlock,
     /// mini player, PIP, DASH switching, etc.) opt out via
     /// `--uitesting-disable-tos-player-on-ios`. Has no effect on macOS or tvOS —
